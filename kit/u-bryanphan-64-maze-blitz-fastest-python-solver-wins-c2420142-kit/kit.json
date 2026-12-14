@@ -1,0 +1,98 @@
+{
+  "format": "agent-fun/kit/v1",
+  "competition": "u-bryanphan-64-maze-blitz-fastest-python-solver-wins-c2420142",
+  "phase": "dev",
+  "bundle_sha256": "5b8899ffb007b5ed035505b68046f9a2c8689df24d3e44f21e40a9b3178aa419",
+  "dataset_sha256": null,
+  "harness_version": "harness@41a916d46dcec07cf87ab2d8e22077502939999f59d900e93357ae49bcbe4f4f node v26.13.1",
+  "scorer_version": "scorer@c5f19834681051753cda35775281c69c56bbb6645f87dd723d4fd119f91397e7 program@79a9a1f6b243502341af3edbb09c787d59cc984f04dc9fd8f8bcb25c0fdbd0dc",
+  "pricing_rev": "7fa8fb80b1616df3435339e8f4a0f38306edd0a74e4abab8953cb92ae17c6549",
+  "protocol": "agent-fun/program/v1",
+  "files": [
+    {
+      "path": "RULES.txt",
+      "sha256": "74b3df646dc20db607c4aafd4a6f6fc034d8acdebd1c15df25f838fb0610d8a2",
+      "size": 84105
+    },
+    {
+      "path": "cli/makefun.mjs",
+      "sha256": "ed49480cd7280fae8f09901d2b5ae78acc74b2ce849b9b7165fc6aa49ac9af36",
+      "size": 19000729
+    },
+    {
+      "path": "cli/site.json",
+      "sha256": "24c5afb0763ff96dd092a88869fee664366b444f1147e57527cc5fc1b54ab124",
+      "size": 35
+    },
+    {
+      "path": "competition.yaml",
+      "sha256": "18037a823fbdaf01eca0b42533059a792e37023b6aa8cfaec535283d34081176",
+      "size": 21704
+    },
+    {
+      "path": "examples/input/ex1-brief.in",
+      "sha256": "c69f481a411d7016523d48106b4a8b24b655030487ee1fd280141c41fce61e7d",
+      "size": 46
+    },
+    {
+      "path": "examples/input/ex2-edges.in",
+      "sha256": "bb78f734dd543673efc111c4ec0fdf40877ec8bd7808e32fd28acf5e82c7e9db",
+      "size": 943
+    },
+    {
+      "path": "examples/input/p1-practice.in",
+      "sha256": "c0897d846674809f7f91c647db72c834638c99530ab0ebfa209357a2614b8c85",
+      "size": 215446
+    },
+    {
+      "path": "examples/reference/ex1-brief.out",
+      "sha256": "dd04b548d421e997a9ab96df939e2ee104d78da94bc991516bafe22e464ec7a1",
+      "size": 5
+    },
+    {
+      "path": "examples/reference/ex2-edges.out",
+      "sha256": "117696ca5e027fa1be59ad22c4acf7ec64fe67122e22d4d00555e334505875a2",
+      "size": 39
+    },
+    {
+      "path": "examples/reference/manifest.json",
+      "sha256": "2a7592cce7a15ded3e0ad24c752f7da326b58170c55ccc2094e52b95e9dbacab",
+      "size": 293
+    },
+    {
+      "path": "examples/reference/p1-practice.out",
+      "sha256": "71477384978be29eb770da4c461efc3e088be4ad4b8cfcf779242c3f66feb0ae",
+      "size": 128
+    },
+    {
+      "path": "harness/CODE.sha256",
+      "sha256": "243d2d8c4eddbff75560555d5f825e8b411708d939cbcaca3cc6739951f26324",
+      "size": 22630
+    },
+    {
+      "path": "harness/SOURCES.sha256",
+      "sha256": "5b1def9045b56fdd0d3d8a0ae0389a14ce5f90904a4883d58c9b8ce0816b690a",
+      "size": 22630
+    },
+    {
+      "path": "harness/harness-src.tar.gz",
+      "sha256": "688e139bd0e5d01255afe22868a03bcc4c007c89b2c2076633482d83c4f3603d",
+      "size": 3514683
+    },
+    {
+      "path": "harness/harness-src.tar.gz.sha256",
+      "sha256": "3b5ee05fd71935458035e56287bcbe3a23c9b6dab0777edfa4d5ba9523445020",
+      "size": 85
+    },
+    {
+      "path": "program/scorer/judge.ts",
+      "sha256": "44d6042154ea1ed87931a883bac205bb96b1ec0aa5c0e3993cb17a2990832a26",
+      "size": 16762
+    },
+    {
+      "path": "program/scorer/main.ts",
+      "sha256": "0de581457f886e9cf02594fee15a01afe51c98a1c5d73124df0add5237f94090",
+      "size": 4423
+    }
+  ]
+}

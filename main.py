@@ -110,7 +110,7 @@ def _solve_corridor_jump(blk: bytes, stride: int, si: int, ei: int) -> int:
 
 
 def solve_batch(data: bytes) -> str:
-    """Solve all mazes in a batch input byte buffer and return newline-joined answers."""
+    """Solve each maze in the batch (bipartite bitboard BFS, corridor jump fallback) and return one answer per line."""
     pos = data.find(b"\n") + 1
     t_count = int(data[: pos - 1])
     out = []
