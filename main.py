@@ -1,230 +1,236 @@
 import os
 from _heapq import heappop, heappush
 
-_TRANS_BIT = bytes.maketrans(b".SE#\n", b"11100")
-_TRANS_ORIG = bytes.maketrans(b"SE\n", b"..#")
+# translate raw maze bytes into bit chars: '.'/'S'/'E' -> 1, '#'/'\n' -> 0
+BITS = bytes.maketrans(b".SE#\n", b"11100")
+# translate back to plain open/wall bytes for corridor walks
+PLAIN = bytes.maketrans(b"SE\n", b"..#")
 
 
-def _solve_corridor_jump(blk: bytes, stride: int, si: int, ei: int) -> int:
-    """Bidirectional Dijkstra jumping straight 1-wide horizontal/vertical corridors."""
-    pad = b"#" * stride
-    orig = pad + blk.translate(_TRANS_ORIG) + pad
-    si_p = si + stride
-    ei_p = ei + stride
-    n = len(orig)
-    dist_s = [-1] * n
-    dist_e = [-1] * n
-    dist_s[si_p] = 0
-    dist_e[ei_p] = 0
-    hs = [(0, si_p)]
-    he = [(0, ei_p)]
-    best = 10**9
-    orig_find = orig.find
-    orig_rfind = orig.rfind
+def corridor_solve(block, step, start, goal):
+    """Two-ended Dijkstra that leaps over straight 1-wide segments in one pop."""
+    rim = b"#" * step
+    field = rim + block.translate(PLAIN) + rim
+    pos_s = start + step
+    pos_e = goal + step
+    size = len(field)
+    dist_s = [-1] * size
+    dist_e = [-1] * size
+    dist_s[pos_s] = 0
+    dist_e[pos_e] = 0
+    heap_s = [(0, pos_s)]
+    heap_e = [(0, pos_e)]
+    best = 10 ** 9
+    find = field.find
+    rfind = field.rfind
 
-    while hs and he:
-        if hs[0][0] + he[0][0] >= best:
+    while heap_s and heap_e:
+        if heap_s[0][0] + heap_e[0][0] >= best:
             break
-        if len(hs) <= len(he):
-            d, p = heappop(hs)
-            da_arr, db_arr, h_cur, target = dist_s, dist_e, hs, ei_p
+        if len(heap_s) <= len(heap_e):
+            cost, at = heappop(heap_s)
+            own, other, mine, theirs = dist_s, dist_e, heap_s, pos_e
         else:
-            d, p = heappop(he)
-            da_arr, db_arr, h_cur, target = dist_e, dist_s, he, si_p
-        if d > da_arr[p]:
+            cost, at = heappop(heap_e)
+            own, other, mine, theirs = dist_e, dist_s, heap_e, pos_s
+        if cost > own[at]:
             continue
 
-        q = p + 1
-        if orig[q] == 46:
-            if orig[q - stride] == 35 and orig[q + stride] == 35 and q != target:
-                rw = orig_find(35, q)
-                ua = orig_find(46, q - stride, rw - stride)
-                da = orig_find(46, q + stride, rw + stride)
-                end = rw - 1
-                if ua != -1 and ua + stride < end:
-                    end = ua + stride
-                if da != -1 and da - stride < end:
-                    end = da - stride
-                if q <= target <= end and d + target - p < best:
-                    best = d + target - p
-                nd = d + end - p
+        # step right
+        nxt = at + 1
+        if field[nxt] == 46:
+            if field[nxt - step] == 35 and field[nxt + step] == 35 and nxt != theirs:
+                wall_r = find(35, nxt)
+                up_open = find(46, nxt - step, wall_r - step)
+                down_open = find(46, nxt + step, wall_r + step)
+                end = wall_r - 1
+                if up_open != -1 and up_open + step < end:
+                    end = up_open + step
+                if down_open != -1 and down_open - step < end:
+                    end = down_open - step
+                if nxt <= theirs <= end and cost + theirs - at < best:
+                    best = cost + theirs - at
+                new_cost = cost + end - at
             else:
-                end = q
-                nd = d + 1
-            if db_arr[end] >= 0 and nd + db_arr[end] < best:
-                best = nd + db_arr[end]
-            if da_arr[end] == -1 or nd < da_arr[end]:
-                da_arr[end] = nd
-                heappush(h_cur, (nd, end))
+                end = nxt
+                new_cost = cost + 1
+            if other[end] >= 0 and new_cost + other[end] < best:
+                best = new_cost + other[end]
+            if own[end] == -1 or new_cost < own[end]:
+                own[end] = new_cost
+                heappush(mine, (new_cost, end))
 
-        q = p - 1
-        if orig[q] == 46:
-            if orig[q - stride] == 35 and orig[q + stride] == 35 and q != target:
-                lw = orig_rfind(35, 0, q)
-                ua = orig_rfind(46, lw + 1 - stride, q - stride + 1)
-                da = orig_rfind(46, lw + 1 + stride, q + stride + 1)
-                end = lw + 1
-                if ua != -1 and ua + stride > end:
-                    end = ua + stride
-                if da != -1 and da - stride > end:
-                    end = da - stride
-                if end <= target <= q and d + p - target < best:
-                    best = d + p - target
-                nd = d + p - end
+        # step left
+        nxt = at - 1
+        if field[nxt] == 46:
+            if field[nxt - step] == 35 and field[nxt + step] == 35 and nxt != theirs:
+                wall_l = rfind(35, 0, nxt)
+                up_open = rfind(46, wall_l + 1 - step, nxt - step + 1)
+                down_open = rfind(46, wall_l + 1 + step, nxt + step + 1)
+                end = wall_l + 1
+                if up_open != -1 and up_open + step > end:
+                    end = up_open + step
+                if down_open != -1 and down_open - step > end:
+                    end = down_open - step
+                if end <= theirs <= nxt and cost + at - theirs < best:
+                    best = cost + at - theirs
+                new_cost = cost + at - end
             else:
-                end = q
-                nd = d + 1
-            if db_arr[end] >= 0 and nd + db_arr[end] < best:
-                best = nd + db_arr[end]
-            if da_arr[end] == -1 or nd < da_arr[end]:
-                da_arr[end] = nd
-                heappush(h_cur, (nd, end))
+                end = nxt
+                new_cost = cost + 1
+            if other[end] >= 0 and new_cost + other[end] < best:
+                best = new_cost + other[end]
+            if own[end] == -1 or new_cost < own[end]:
+                own[end] = new_cost
+                heappush(mine, (new_cost, end))
 
-        q = p + stride
-        if orig[q] == 46:
-            cnt = 1
-            while orig[q - 1] == 35 and orig[q + 1] == 35 and q != target and orig[q + stride] == 46:
-                q += stride
-                cnt += 1
-            nd = d + cnt
-            if db_arr[q] >= 0 and nd + db_arr[q] < best:
-                best = nd + db_arr[q]
-            if da_arr[q] == -1 or nd < da_arr[q]:
-                da_arr[q] = nd
-                heappush(h_cur, (nd, q))
+        # step down (walk the vertical run cell by cell)
+        nxt = at + step
+        if field[nxt] == 46:
+            run = 1
+            while field[nxt - 1] == 35 and field[nxt + 1] == 35 and nxt != theirs and field[nxt + step] == 46:
+                nxt += step
+                run += 1
+            new_cost = cost + run
+            if other[nxt] >= 0 and new_cost + other[nxt] < best:
+                best = new_cost + other[nxt]
+            if own[nxt] == -1 or new_cost < own[nxt]:
+                own[nxt] = new_cost
+                heappush(mine, (new_cost, nxt))
 
-        q = p - stride
-        if orig[q] == 46:
-            cnt = 1
-            while orig[q - 1] == 35 and orig[q + 1] == 35 and q != target and orig[q - stride] == 46:
-                q -= stride
-                cnt += 1
-            nd = d + cnt
-            if db_arr[q] >= 0 and nd + db_arr[q] < best:
-                best = nd + db_arr[q]
-            if da_arr[q] == -1 or nd < da_arr[q]:
-                da_arr[q] = nd
-                heappush(h_cur, (nd, q))
+        # step up (walk the vertical run cell by cell)
+        nxt = at - step
+        if field[nxt] == 46:
+            run = 1
+            while field[nxt - 1] == 35 and field[nxt + 1] == 35 and nxt != theirs and field[nxt - step] == 46:
+                nxt -= step
+                run += 1
+            new_cost = cost + run
+            if other[nxt] >= 0 and new_cost + other[nxt] < best:
+                best = new_cost + other[nxt]
+            if own[nxt] == -1 or new_cost < own[nxt]:
+                own[nxt] = new_cost
+                heappush(mine, (new_cost, nxt))
 
-    return -1 if best >= 10**9 else best
+    return -1 if best >= 10 ** 9 else best
 
 
 def solve_batch(data: bytes) -> str:
-    """Solve each maze in the batch (bipartite bitboard BFS, corridor jump fallback) and return one answer per line."""
-    pos = data.find(b"\n") + 1
-    t_count = int(data[: pos - 1])
-    out = []
-    out_append = out.append
-    t_trans = _TRANS_BIT
+    """Answer every maze in the batch, one shortest-path length (or -1) per line."""
+    locate = data.find
+    nl = locate(b"\n") + 1
+    total = int(data[: nl - 1])
+    answers = []
+    emit = answers.append
 
-    for _ in range(t_count):
-        nl = data.find(b"\n", pos)
-        sp_idx = data.find(b" ", pos, nl)
-        r = int(data[pos:sp_idx])
-        c = int(data[sp_idx + 1 : nl])
-        pos = nl + 1
-        stride = c + 1
-        n0 = r * stride
-        blk = data[pos : pos + n0]
-        pos += n0
+    for _ in range(total):
+        line_end = locate(b"\n", nl)
+        gap = locate(b" ", nl, line_end)
+        rows = int(data[nl:gap])
+        cols = int(data[gap + 1: line_end])
+        nl = line_end + 1
+        pitch = cols + 1
+        span = rows * pitch
+        block = data[nl: nl + span]
+        nl += span
 
-        si0 = blk.find(83)
-        ei0 = blk.find(69)
-        d = abs(si0 - ei0)
-        if d == 1 or d == stride:
-            out_append("1")
+        start0 = block.find(83)
+        goal0 = block.find(69)
+        apart = abs(start0 - goal0)
+        if apart == 1 or apart == pitch:
+            emit("1")
             continue
 
-        if c & 1:
-            blk2 = blk.replace(b"\n", b"#\n")
-            w = c + 2
-            sr, sc = divmod(si0, stride)
-            er, ec = divmod(ei0, stride)
-            si = sr * w + sc
-            ei = er * w + ec
+        if cols & 1:
+            widened = block.replace(b"\n", b"#\n")
+            wide = cols + 2
+            sr, sc = divmod(start0, pitch)
+            er, ec = divmod(goal0, pitch)
+            start = sr * wide + sc
+            goal = er * wide + ec
         else:
-            blk2 = blk
-            w = stride
-            si = si0
-            ei = ei0
+            widened = block
+            wide = pitch
+            start = start0
+            goal = goal0
 
-        n = r * w
-        if n & 1:
-            blk2 += b"#"
-            n += 1
-        h = n >> 1
-        hw = w >> 1
-        hw1 = hw + 1
+        cells = rows * wide
+        if cells & 1:
+            widened += b"#"
+            cells += 1
+        half = cells >> 1
+        half_w = wide >> 1
+        half_w1 = half_w + 1
 
-        ev_open = int(blk2[0::2].translate(t_trans), 2)
-        od_open = int(blk2[1::2].translate(t_trans), 2)
-        sp = si & 1
-        ep = ei & 1
-        sb = 1 << (h - 1 - (si >> 1))
-        eb = 1 << (h - 1 - (ei >> 1))
-        us0 = ev_open ^ (sb if sp == 0 else 0)
-        us1 = od_open ^ (sb if sp == 1 else 0)
-        ue0 = ev_open ^ (eb if ep == 0 else 0)
-        ue1 = od_open ^ (eb if ep == 1 else 0)
+        even_free = int(widened[0::2].translate(BITS), 2)
+        odd_free = int(widened[1::2].translate(BITS), 2)
+        par_s = start & 1
+        par_e = goal & 1
+        bit_s = 1 << (half - 1 - (start >> 1))
+        bit_e = 1 << (half - 1 - (goal >> 1))
+        seen_s_even = even_free ^ (bit_s if par_s == 0 else 0)
+        seen_s_odd = odd_free ^ (bit_s if par_s == 1 else 0)
+        seen_e_even = even_free ^ (bit_e if par_e == 0 else 0)
+        seen_e_odd = odd_free ^ (bit_e if par_e == 1 else 0)
 
-        fs = sb
-        fe = eb
-        fsc = 1
-        fec = 1
-        steps = 0
-        ans = -1
-        chk = 128
+        front_s = bit_s
+        front_e = bit_e
+        size_s = 1
+        size_e = 1
+        depth = 0
+        answer = -1
+        probe_at = 128
 
-        while fs and fe:
-            if steps == chk:
-                if fsc <= 6 and fec <= 6:
-                    ans = _solve_corridor_jump(blk, stride, si0, ei0)
+        while front_s and front_e:
+            if depth == probe_at:
+                if size_s <= 6 and size_e <= 6:
+                    answer = corridor_solve(block, pitch, start0, goal0)
                     break
-                chk = -1
-            if fsc <= fec:
-                if sp == 0:
-                    nxt = (fs | (fs << 1) | (fs >> hw) | (fs << hw1)) & us1
-                    us1 ^= nxt
+                probe_at = -1
+            if size_s <= size_e:
+                if par_s == 0:
+                    grown = (front_s | (front_s << 1) | (front_s >> half_w) | (front_s << half_w1)) & seen_s_odd
+                    seen_s_odd ^= grown
                 else:
-                    nxt = (fs | (fs >> 1) | (fs >> hw1) | (fs << hw)) & us0
-                    us0 ^= nxt
-                sp ^= 1
-                steps += 1
-                if sp == ep and (nxt & fe):
-                    ans = steps
+                    grown = (front_s | (front_s >> 1) | (front_s >> half_w1) | (front_s << half_w)) & seen_s_even
+                    seen_s_even ^= grown
+                par_s ^= 1
+                depth += 1
+                if par_s == par_e and (grown & front_e):
+                    answer = depth
                     break
-                fs = nxt
-                fsc = nxt.bit_count()
+                front_s = grown
+                size_s = grown.bit_count()
             else:
-                if ep == 0:
-                    nxt = (fe | (fe << 1) | (fe >> hw) | (fe << hw1)) & ue1
-                    ue1 ^= nxt
+                if par_e == 0:
+                    grown = (front_e | (front_e << 1) | (front_e >> half_w) | (front_e << half_w1)) & seen_e_odd
+                    seen_e_odd ^= grown
                 else:
-                    nxt = (fe | (fe >> 1) | (fe >> hw1) | (fe << hw)) & ue0
-                    ue0 ^= nxt
-                ep ^= 1
-                steps += 1
-                if ep == sp and (nxt & fs):
-                    ans = steps
+                    grown = (front_e | (front_e >> 1) | (front_e >> half_w1) | (front_e << half_w)) & seen_e_even
+                    seen_e_even ^= grown
+                par_e ^= 1
+                depth += 1
+                if par_e == par_s and (grown & front_s):
+                    answer = depth
                     break
-                fe = nxt
-                fec = nxt.bit_count()
+                front_e = grown
+                size_e = grown.bit_count()
 
-        out_append(str(ans))
+        emit(str(answer))
 
-    return "\n".join(out) + "\n"
+    return "\n".join(answers) + "\n"
 
 
 def main() -> None:
-    inp_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    name = next(f for f in os.listdir(inp_dir) if f.endswith(".in"))
-    with open(os.path.join(inp_dir, name), "rb") as f:
-        data = f.read()
-    res = solve_batch(data)
-    out_name = name[:-3] + ".out"
-    with open(os.path.join(out_dir, out_name), "w", encoding="ascii") as f:
-        f.write(res)
+    picked = next(name for name in os.listdir(in_dir) if name.endswith(".in"))
+    with open(os.path.join(in_dir, picked), "rb") as fh:
+        payload = fh.read()
+    rendered = solve_batch(payload)
+    target = picked[:-3] + ".out"
+    with open(os.path.join(out_dir, target), "w", encoding="ascii") as fh:
+        fh.write(rendered)
 
 
 if __name__ == "__main__":
