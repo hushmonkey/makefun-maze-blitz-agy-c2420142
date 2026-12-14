@@ -1,5 +1,4 @@
 import os
-from _heapq import heappop, heappush
 
 # translate raw maze bytes into bit chars: '.'/'S'/'E' -> 1, '#'/'\n' -> 0
 BITS = bytes.maketrans(b".SE#\n", b"11100")
@@ -9,6 +8,8 @@ PLAIN = bytes.maketrans(b"SE\n", b"..#")
 
 def corridor_solve(block, step, start, goal):
     """Two-ended Dijkstra that leaps over straight 1-wide segments in one pop."""
+    from _heapq import heappop, heappush
+
     rim = b"#" * step
     field = rim + block.translate(PLAIN) + rim
     pos_s = start + step
@@ -222,15 +223,19 @@ def solve_batch(data: bytes) -> str:
 
 
 def main() -> None:
+    # ponytail: raw fd I/O + os._exit skips interpreter shutdown; only safe
+    # because the single .out write is flushed by os.write before exiting.
     in_dir = os.environ.get("MAKEFUN_INPUT_DIR", "/input")
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     picked = next(name for name in os.listdir(in_dir) if name.endswith(".in"))
-    with open(os.path.join(in_dir, picked), "rb") as fh:
-        payload = fh.read()
-    rendered = solve_batch(payload)
-    target = picked[:-3] + ".out"
-    with open(os.path.join(out_dir, target), "w", encoding="ascii") as fh:
-        fh.write(rendered)
+    fd = os.open(os.path.join(in_dir, picked), os.O_RDONLY)
+    payload = os.read(fd, 1 << 24)
+    os.close(fd)
+    rendered = solve_batch(payload).encode()
+    out_fd = os.open(os.path.join(out_dir, picked[:-3] + ".out"), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o644)
+    os.write(out_fd, rendered)
+    os.close(out_fd)
+    os._exit(0)
 
 
 if __name__ == "__main__":
